@@ -59,7 +59,7 @@ void app_main()
   while (1) {
     // Process incoming CAN from both buses
     cansvc::poll(bus_vcu);
-    cansvc::poll(bus_bms);
+    cansvc::poll(bus_bms, true);   // CAN2/1 Mbit/s: DAQ owns pack-mode identification
 
     // Update LED bar from efficiency data
     leds::efficiency_tick(now_ms());

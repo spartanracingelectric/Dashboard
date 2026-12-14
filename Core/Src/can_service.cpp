@@ -15,6 +15,13 @@ static float s_fr_temp = 0, s_rl_temp = 0, s_rr_temp = 0, s_long_g = 0;
 static float s_lat_g = 0, s_pack_imbal = 0;
 static float s_curr_slip = 0, s_slip_target = 0;
 static bool  s_term_sense = false;
+static float s_pack_mode = 0;
+static uint32_t s_pack_mode_last_seen_ms = 0;
+
+// The DAQ's 17s configuration transmits the module-10 message at 0x700.
+// If that message stops arriving, report the pack as 16s after the same
+// timeout used by the communications setup (2200 ms).
+static constexpr uint32_t BMS_PACK_MODE_TIMEOUT_MS = 2200u;
 
 namespace cansvc {
 
@@ -41,6 +48,7 @@ float long_g()       { return s_long_g;}
 float lat_g()        { return s_lat_g;}
 float pack_imbal()   { return s_pack_imbal;}
 bool term_sense()    { return s_term_sense;}
+float bms_pack_mode() { return s_pack_mode; }
 
 bool init_vcu(FdcanBus& bus) {
   if (!bus.initClassic500k()) return false;
@@ -59,6 +67,7 @@ bool init_bms(FdcanBus& bus) {
   if (!bus.initClassic500k()) return false;
   const uint16_t ids[] = {
     CAN_BMS_SAFETY_CHECKER_ADDR, CAN_HV_ADDR, CAN_BMS_SUMMARY_2_ADDR,
+    CAN_DAQ_PACK_MODE_ADDR,
   };
   for (uint16_t id : ids) bus.addStdFilter(id);
   return true;
@@ -80,7 +89,7 @@ static inline float tire_avg(const uint8_t* d) {
   return (sum * 0.25f) * 0.001f - 100.0f;
 }
 
-void poll(FdcanBus& bus) {
+void poll(FdcanBus& bus, bool daq_bus) {
   CanFrame f{};
   while (bus.receive(f)) {
     const uint8_t* d = f.data;
@@ -95,6 +104,12 @@ void poll(FdcanBus& bus) {
       case CAN_BMS_SUMMARY_2_ADDR:                // 0x623 Pack_Summary_2
         s_curr_bms_fault = d[0];                  // fault bits (see dash_fault.h)
         s_pack_imbal = (int16_t)u16(d, 2, 3);
+        break;
+      case CAN_DAQ_PACK_MODE_ADDR:                // 0x700: DAQ module 10 present
+        if (daq_bus) {
+          s_pack_mode = 1.0f;                     // 17s pack
+          s_pack_mode_last_seen_ms = HAL_GetTick();
+        }
         break;
       case CAN_TPS0:
         s_curr_tps0p = d[0] * 0.392157f;
@@ -156,6 +171,11 @@ void poll(FdcanBus& bus) {
       default:
         break;
     }
+  }
+
+  if (s_pack_mode != 0.0f &&
+      (HAL_GetTick() - s_pack_mode_last_seen_ms) >= BMS_PACK_MODE_TIMEOUT_MS) {
+    s_pack_mode = 0.0f;                           // 16s pack / no module 10
   }
 }
 

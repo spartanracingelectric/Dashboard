@@ -28,10 +28,11 @@ float long_g();
 float lat_g();   
 float pack_imbal();
 bool term_sense();
+float bms_pack_mode();
 
 bool  init_vcu(FdcanBus& bus);   // FDCAN2: TPS/LV/PL/Shunt
 bool  init_bms(FdcanBus& bus);   // FDCAN1: Safety_Checker/Pack_Summary_1/2
-void  poll(FdcanBus& bus);
+void  poll(FdcanBus& bus, bool daq_bus = false);
 void  send_test(FdcanBus& bus);
 
 } // namespace

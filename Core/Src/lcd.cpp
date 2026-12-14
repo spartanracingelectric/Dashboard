@@ -206,7 +206,8 @@ static uint16_t drawEnergyBar(uint16_t FWo, const Theme& th, float pct) {
 // Renders the normal data dashboard using the single Spartan theme.
 static uint16_t drawDataDashboard(uint16_t FWo, const Theme& th,
                                   float voltage, float cell_high, float cell_low,
-                                  float TPS, float PL, float power, float rpm, float energy) { // add brake pressure parameter
+                                  float TPS, float PL, float power, float rpm, float energy,
+                                  bool is_17s_pack) {
     const MetricCell top[3] = {
         {"Pack V",     voltage,   "V"},
         {"High Temp",  cell_high, "C"},
@@ -219,6 +220,10 @@ static uint16_t drawDataDashboard(uint16_t FWo, const Theme& th,
     };
 
     FWo = drawMetricRow(FWo, th, TOP_ROW_Y, top, /*decimals=*/2);
+
+    FWo = setColor(FWo, is_17s_pack ? (Color){80, 220, 120} : (Color){255, 120, 120});
+    FWo = EVE_PrintF(FWo, LCD_W / 2, 120, 26, EVE_OPT_CENTER,
+                     "DAQ BMS 17's pack: %s", is_17s_pack ? "True" : "False");
     FWo = drawEnergyBar(FWo, th, energy);
     FWo = drawMetricRow(FWo, th, BOT_ROW_Y, bot, /*decimals=*/0);
     return FWo;
@@ -480,7 +485,8 @@ static void renderDash(const DashData& d, uint8_t mode)
                         d.PL,
                         d.max_power,
                         d.rpm,
-                        d.energy);
+                        d.energy,
+                        cansvc::bms_pack_mode() != 0.0f);
     }
 
     FWo = endFrame(FWo);
